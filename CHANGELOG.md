@@ -11,6 +11,9 @@ lists only what the fork adds on top. Dates are YYYY-MM-DD.
   the cards: SmartTube's "Abos" instead of "Empfohlen". Each app's channel names go to the log once, tag
   `TvHomeShelf`, so the names can be looked up with `adb logcat -s TvHomeShelf`. An app not listed, or whose names
   match no channel, keeps all its channels, as before.
+- **`shelf_described_only`**: packages whose preview programs need a short description to reach the cards. Spotify
+  publishes one channel that mixes playlists, albums and radios (with a description) with bare artist picks
+  (without one); `["com.spotify.tv.android"]` keeps the first. Continue watching is not filtered.
 
 ## [0.1.0] - 2026-11-28
 

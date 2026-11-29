@@ -315,6 +315,8 @@ final class WatchNextShelf {
     private final Set<String> hidden;
     /** shelf_channels: package to the parts of the channel names its cards come from. */
     private final Map<String, List<String>> channelRules;
+    /** shelf_described_only: apps whose preview programs without a description are left out. */
+    private final Set<String> describedOnly;
     /** Each app's channel names as last logged, so the line appears again only when they change. */
     private static final Map<String, String> LOGGED = new HashMap<>();
     /** Replaced whole on the main thread; the lists in it are never changed. */
@@ -323,18 +325,21 @@ final class WatchNextShelf {
 
     /** onChanged runs on the main thread after every read, whether or not anything differs. */
     WatchNextShelf(Context context, Handler main, Runnable onChanged) {
-        this(context, main, onChanged, false, Collections.<String>emptyList(), Collections.<String>emptyList());
+        this(context, main, onChanged, false, Collections.<String>emptyList(), Collections.<String>emptyList(),
+                Collections.<String>emptyList());
     }
 
     /**
      * previews: also the apps' preview-channel programs (shelf_previews); hidden: apps left out (shelf_hidden_apps);
-     * channels: "package=part of a channel's name" entries that pick an app's channels (shelf_channels).
+     * channels: "package=part of a channel's name" entries that pick an app's channels (shelf_channels);
+     * describedOnly: apps whose preview programs need a description to be shown (shelf_described_only).
      */
     WatchNextShelf(Context context, Handler main, Runnable onChanged, boolean previews, Collection<String> hidden,
-                   Collection<String> channels) {
+                   Collection<String> channels, Collection<String> describedOnly) {
         this.previews = previews;
         this.hidden = new HashSet<>(hidden);
         this.channelRules = parseChannelRules(channels);
+        this.describedOnly = new HashSet<>(describedOnly);
         this.context = context.getApplicationContext();
         this.main = main;
         this.onChanged = onChanged;
@@ -399,7 +404,7 @@ final class WatchNextShelf {
             reader.execute(() -> {
                 ContentResolver resolver = context.getContentResolver();
                 Map<String, List<Item>> next = select(read(resolver), System.currentTimeMillis());
-                publish(merge(next, previews ? readPreviews(resolver, channelRules) : Collections.<String, List<Item>>emptyMap(),
+                publish(merge(next, previews ? readPreviews(resolver, channelRules, describedOnly) : Collections.<String, List<Item>>emptyMap(),
                         hidden));
             });
         } catch (RuntimeException ignored) {
@@ -438,8 +443,10 @@ final class WatchNextShelf {
      * names for it), each channel in the app's own order (weight, highest first). The channel list and a channel's
      * programs are read whole, without a selection, as the provider requires; an unreadable table is an empty one.
      * Each app's channel names are logged (tag TvHomeShelf) once, and again when they change, for shelf_channels.
+     * For an app in describedOnly, a program without a short description is left out (shelf_described_only).
      */
-    private static Map<String, List<Item>> readPreviews(ContentResolver resolver, Map<String, List<String>> rules) {
+    private static Map<String, List<Item>> readPreviews(ContentResolver resolver, Map<String, List<String>> rules,
+                                                        Set<String> describedOnly) {
         Map<String, List<long[]>> channelsByApp = new LinkedHashMap<>();
         Map<Long, String> names = new HashMap<>();
         Map<String, List<Item>> out = new LinkedHashMap<>();
@@ -464,6 +471,7 @@ final class WatchNextShelf {
             List<String> appNames = new ArrayList<>();
             for (long[] ch : channels) appNames.add(names.get(ch[0]));
             logChannels(app.getKey(), channels, appNames);
+            boolean needDescription = describedOnly.contains(app.getKey());
             List<Item> items = new ArrayList<>();
             for (long channel : pickChannels(channels, appNames, rules.get(app.getKey()))) {
                 if (items.size() >= MAX_WITH_PREVIEWS) break;
@@ -472,6 +480,7 @@ final class WatchNextShelf {
                         PREVIEW_PROJECTION, null, null, null)) {
                     while (c != null && c.moveToNext()) {
                         if (!c.isNull(12) && c.getInt(12) == 0) continue;   // browsable 0: the app hid it
+                        if (!keepPreview(needDescription, c.getString(10))) continue;
                         progs.add(new Object[]{previewItem(app.getKey(), c), c.isNull(11) ? 0 : c.getInt(11)});
                     }
                 } catch (RuntimeException e) {
@@ -483,6 +492,14 @@ final class WatchNextShelf {
             if (!items.isEmpty()) out.put(app.getKey(), items);
         }
         return out;
+    }
+
+    /**
+     * shelf_described_only: whether a preview program stays, false only when the app needs a description and this
+     * one has none. Spotify's bare artist picks ("David Guetta") carry no description; its playlists do.
+     */
+    static boolean keepPreview(boolean needDescription, String description) {
+        return !needDescription || (description != null && !description.trim().isEmpty());
     }
 
     /** One line per app with its preview channels, id "name" (browsable), when it differs from the last one. */

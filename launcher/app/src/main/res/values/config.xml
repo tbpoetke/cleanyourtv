@@ -543,6 +543,10 @@
          channel names under the tag TvHomeShelf (adb logcat -s TvHomeShelf). An app not listed, or whose parts
          match no channel, keeps all its channels. Empty by default. Theme: "shelf_channels". -->
     <string-array name="shelf_channels" translatable="false"></string-array>
+    <!-- With shelf_previews, packages whose preview programs need a short description to reach the cards. Spotify's
+         bare artist picks carry none, its playlists, albums and radios do: "com.spotify.tv.android". Continue
+         watching is not filtered. Empty by default. Theme: "shelf_described_only". -->
+    <string-array name="shelf_described_only" translatable="false"></string-array>
 
     <!-- One line under the clock: now, the next hours (rain likely around a time, or where the temperature goes) and
          the night's low (or the day's high), from Open-Meteo for weather_latitude and weather_longitude (decimal

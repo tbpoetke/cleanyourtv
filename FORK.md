@@ -18,6 +18,7 @@ What changed, release by release: [CHANGELOG.md](CHANGELOG.md).
 | `shelf_previews` | The cards also take the app's preview-channel programs (its picks, subscriptions or trending rows) after its Continue watching, without a progress bar. With Google TV's home disabled no channel is marked browsable, so all of an app's channels are read | Shelf reading from [Mehdi-Ks](https://github.com/Mehdi-Ks/cleanyourtv/blob/my-tv/FORK.md) |
 | `shelf_hidden_apps` | Packages whose rows the shelf leaves out, for apps that publish only promotions | Mehdi-Ks |
 | `shelf_channels` | `"package=part of a channel's name"` entries: the preview channels an app's cards come from, in that order (`"org.smarttube.stable=Empfohlen"`). `adb logcat -s TvHomeShelf` lists each app's channel names. An app not listed keeps all its channels | This fork |
+| `shelf_described_only` | Packages whose preview programs need a short description to reach the cards: `["com.spotify.tv.android"]` leaves out Spotify's bare artist picks and keeps its playlists, albums and radios | This fork |
 | `weather_line`, `weather_latitude`, `weather_longitude` | One line under the clock: now, the next hours and the night's low or the day's high, from Open-Meteo. English, French and German | Mehdi-Ks |
 | `dock_order` | `"fixed"` (default) keeps `dock_apps` as written; `"recent"` fills the dock with the apps Home opened last, newest first, with `dock_apps` filling the rest | This fork |
 | `weather_style` | `"line"` (default) keeps the sentence under the clock; `"compact"` shows only the temperature and condition beside the top buttons | This fork |
@@ -32,6 +33,7 @@ Example theme `config.json` (Berlin as the weather place):
   "shelf_previews": true,
   "shelf_hidden_apps": [],
   "shelf_channels": ["org.smarttube.stable=Empfohlen"],
+  "shelf_described_only": ["com.spotify.tv.android"],
   "weather_line": true,
   "weather_latitude": "52.52",
   "weather_longitude": "13.40",

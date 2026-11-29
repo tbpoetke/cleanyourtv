@@ -99,6 +99,15 @@ public class ShelfPreviewsTest {
     }
 
     @Test
+    public void describedOnlyDropsProgramsWithoutADescription() {
+        assertTrue(WatchNextShelf.keepPreview(false, null));
+        assertTrue(WatchNextShelf.keepPreview(false, ""));
+        assertFalse(WatchNextShelf.keepPreview(true, null));
+        assertFalse(WatchNextShelf.keepPreview(true, "  "));
+        assertTrue(WatchNextShelf.keepPreview(true, "With Limp Bizkit, Slipknot and more"));
+    }
+
+    @Test
     public void shelfChannelsEntriesAreParsedPerApp() {
         Map<String, List<String>> rules = WatchNextShelf.parseChannelRules(Arrays.asList(
                 "com.spotify.tv.android=Recently played", " com.spotify.tv.android = Made for you ",
