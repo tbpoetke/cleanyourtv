@@ -589,7 +589,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 @Override public void onFocused(int index) { onShelfCardFocused(index); }
             }, cfg.glassStyle);
             watchNext = new WatchNextShelf(this, handler, this::onWatchNextChanged, cfg.shelfPreviews,
-                    cfg.shelfHiddenApps);
+                    cfg.shelfHiddenApps, cfg.shelfChannels);
             buildBrowseLayers();
         }
         greeting = findViewById(R.id.greeting);

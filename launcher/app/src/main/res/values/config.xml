@@ -538,6 +538,11 @@
     <bool name="shelf_previews">false</bool>
     <!-- Packages whose rows the shelf leaves out, for apps that publish only promotions. Theme: "shelf_hidden_apps". -->
     <string-array name="shelf_hidden_apps" translatable="false"></string-array>
+    <!-- With shelf_previews, the preview channels an app's cards come from, as "package=part of the channel's name"
+         (any case), one item per channel, in the order the cards should take them. The launcher logs each app's
+         channel names under the tag TvHomeShelf (adb logcat -s TvHomeShelf). An app not listed, or whose parts
+         match no channel, keeps all its channels. Empty by default. Theme: "shelf_channels". -->
+    <string-array name="shelf_channels" translatable="false"></string-array>
 
     <!-- One line under the clock: now, the next hours (rain likely around a time, or where the temperature goes) and
          the night's low (or the day's high), from Open-Meteo for weather_latitude and weather_longitude (decimal

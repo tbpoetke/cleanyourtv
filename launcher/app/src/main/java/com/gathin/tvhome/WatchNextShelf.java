@@ -8,15 +8,18 @@ import android.database.ContentObserver;
 import android.database.Cursor;
 import android.media.tv.TvContract;
 import android.os.Handler;
+import android.util.Log;
 
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -31,6 +34,7 @@ import java.util.concurrent.Executors;
  */
 final class WatchNextShelf {
 
+    static final String TAG = "TvHomeShelf";
     static final String PERMISSION = "android.permission.READ_TV_LISTINGS";
     static final int MAX_PER_APP = 8;
     /** With shelf_previews, an app's cards in all: its Continue watching first, then its preview programs. */
@@ -256,6 +260,46 @@ final class WatchNextShelf {
         return out;
     }
 
+    /**
+     * shelf_channels: the channels whose name holds one of wanted (any case), in wanted's order, each once; names
+     * runs beside channels. When wanted is null or names no channel, pickChannels(channels), as without the key.
+     */
+    static List<Long> pickChannels(List<long[]> channels, List<String> names, List<String> wanted) {
+        List<Long> out = new ArrayList<>();
+        if (wanted != null) {
+            for (String w : wanted) {
+                String needle = w.toLowerCase(Locale.ROOT);
+                for (int i = 0; i < channels.size(); i++) {
+                    String name = i < names.size() ? names.get(i) : null;
+                    long id = channels.get(i)[0];
+                    if (name != null && name.toLowerCase(Locale.ROOT).contains(needle) && !out.contains(id)) {
+                        out.add(id);
+                    }
+                }
+            }
+        }
+        return out.isEmpty() ? pickChannels(channels) : out;
+    }
+
+    /**
+     * shelf_channels entries, "package=part of a channel's name", as package to its parts in the order given. An
+     * entry without both halves is skipped.
+     */
+    static Map<String, List<String>> parseChannelRules(Collection<String> entries) {
+        Map<String, List<String>> out = new LinkedHashMap<>();
+        for (String e : entries) {
+            int eq = e == null ? -1 : e.indexOf('=');
+            if (eq <= 0) continue;
+            String pkg = e.substring(0, eq).trim();
+            String part = e.substring(eq + 1).trim();
+            if (pkg.isEmpty() || part.isEmpty()) continue;
+            List<String> list = out.get(pkg);
+            if (list == null) out.put(pkg, list = new ArrayList<>());
+            list.add(part);
+        }
+        return out;
+    }
+
     private final Context context;
     private final Handler main;
     private final Runnable onChanged;
@@ -269,19 +313,28 @@ final class WatchNextShelf {
     private boolean observing;
     private final boolean previews;
     private final Set<String> hidden;
+    /** shelf_channels: package to the parts of the channel names its cards come from. */
+    private final Map<String, List<String>> channelRules;
+    /** Each app's channel names as last logged, so the line appears again only when they change. */
+    private static final Map<String, String> LOGGED = new HashMap<>();
     /** Replaced whole on the main thread; the lists in it are never changed. */
     private Map<String, List<Item>> shelf = Collections.emptyMap();
     private volatile boolean closed;
 
     /** onChanged runs on the main thread after every read, whether or not anything differs. */
     WatchNextShelf(Context context, Handler main, Runnable onChanged) {
-        this(context, main, onChanged, false, Collections.<String>emptyList());
+        this(context, main, onChanged, false, Collections.<String>emptyList(), Collections.<String>emptyList());
     }
 
-    /** previews: also the apps' preview-channel programs (shelf_previews); hidden: apps left out (shelf_hidden_apps). */
-    WatchNextShelf(Context context, Handler main, Runnable onChanged, boolean previews, Collection<String> hidden) {
+    /**
+     * previews: also the apps' preview-channel programs (shelf_previews); hidden: apps left out (shelf_hidden_apps);
+     * channels: "package=part of a channel's name" entries that pick an app's channels (shelf_channels).
+     */
+    WatchNextShelf(Context context, Handler main, Runnable onChanged, boolean previews, Collection<String> hidden,
+                   Collection<String> channels) {
         this.previews = previews;
         this.hidden = new HashSet<>(hidden);
+        this.channelRules = parseChannelRules(channels);
         this.context = context.getApplicationContext();
         this.main = main;
         this.onChanged = onChanged;
@@ -346,7 +399,7 @@ final class WatchNextShelf {
             reader.execute(() -> {
                 ContentResolver resolver = context.getContentResolver();
                 Map<String, List<Item>> next = select(read(resolver), System.currentTimeMillis());
-                publish(merge(next, previews ? readPreviews(resolver) : Collections.<String, List<Item>>emptyMap(),
+                publish(merge(next, previews ? readPreviews(resolver, channelRules) : Collections.<String, List<Item>>emptyMap(),
                         hidden));
             });
         } catch (RuntimeException ignored) {
@@ -381,16 +434,18 @@ final class WatchNextShelf {
     }
 
     /**
-     * shelf_previews: each app's preview programs, channel by channel (pickChannels), each channel in the app's own
-     * order (weight, highest first). The channel list and a channel's programs are read whole, without a selection,
-     * as the provider requires; an unreadable table is an empty one.
+     * shelf_previews: each app's preview programs, channel by channel (pickChannels, or the channels shelf_channels
+     * names for it), each channel in the app's own order (weight, highest first). The channel list and a channel's
+     * programs are read whole, without a selection, as the provider requires; an unreadable table is an empty one.
+     * Each app's channel names are logged (tag TvHomeShelf) once, and again when they change, for shelf_channels.
      */
-    private static Map<String, List<Item>> readPreviews(ContentResolver resolver) {
+    private static Map<String, List<Item>> readPreviews(ContentResolver resolver, Map<String, List<String>> rules) {
         Map<String, List<long[]>> channelsByApp = new LinkedHashMap<>();
+        Map<Long, String> names = new HashMap<>();
         Map<String, List<Item>> out = new LinkedHashMap<>();
         try (Cursor c = resolver.query(TvContract.Channels.CONTENT_URI, new String[]{TvContract.Channels._ID,
                 TvContract.Channels.COLUMN_BROWSABLE, TvContract.Channels.COLUMN_PACKAGE_NAME,
-                TvContract.Channels.COLUMN_TYPE}, null, null, null)) {
+                TvContract.Channels.COLUMN_TYPE, TvContract.Channels.COLUMN_DISPLAY_NAME}, null, null, null)) {
             if (c == null) return out;
             while (c.moveToNext()) {
                 String pkg = c.getString(2);
@@ -398,6 +453,7 @@ final class WatchNextShelf {
                 List<long[]> list = channelsByApp.get(pkg);
                 if (list == null) channelsByApp.put(pkg, list = new ArrayList<>());
                 list.add(new long[]{c.getLong(0), c.isNull(1) ? 0 : c.getInt(1)});
+                names.put(c.getLong(0), c.getString(4));
             }
         } catch (RuntimeException e) {
             return out;
@@ -405,8 +461,11 @@ final class WatchNextShelf {
         for (Map.Entry<String, List<long[]>> app : channelsByApp.entrySet()) {
             List<long[]> channels = app.getValue();
             Collections.sort(channels, (a, b) -> Long.compare(a[0], b[0]));
+            List<String> appNames = new ArrayList<>();
+            for (long[] ch : channels) appNames.add(names.get(ch[0]));
+            logChannels(app.getKey(), channels, appNames);
             List<Item> items = new ArrayList<>();
-            for (long channel : pickChannels(channels)) {
+            for (long channel : pickChannels(channels, appNames, rules.get(app.getKey()))) {
                 if (items.size() >= MAX_WITH_PREVIEWS) break;
                 List<Object[]> progs = new ArrayList<>();   // {Item, weight}
                 try (Cursor c = resolver.query(TvContract.buildPreviewProgramsUriForChannel(channel),
@@ -424,6 +483,22 @@ final class WatchNextShelf {
             if (!items.isEmpty()) out.put(app.getKey(), items);
         }
         return out;
+    }
+
+    /** One line per app with its preview channels, id "name" (browsable), when it differs from the last one. */
+    private static void logChannels(String pkg, List<long[]> channels, List<String> names) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < channels.size(); i++) {
+            if (i > 0) b.append(", ");
+            b.append(channels.get(i)[0]).append(" \"").append(names.get(i)).append('"');
+            if (channels.get(i)[1] != 0) b.append(" (browsable)");
+        }
+        String line = b.toString();
+        synchronized (LOGGED) {
+            if (line.equals(LOGGED.get(pkg))) return;
+            LOGGED.put(pkg, line);
+        }
+        Log.i(TAG, pkg + " preview channels: " + line);
     }
 
     private static Item previewItem(String pkg, Cursor c) {

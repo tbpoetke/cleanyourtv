@@ -254,6 +254,8 @@ final class Config {
     final boolean shelfPreviews;
     /** Packages whose rows the shelf leaves out, for apps that publish only promotions (config.xml, shelf_hidden_apps). */
     final List<String> shelfHiddenApps;
+    /** "package=part of a channel's name" entries: the preview channels an app's cards come from (config.xml, shelf_channels). */
+    final List<String> shelfChannels;
     /** The weather line under the clock (config.xml weather_line), for weatherLatitude and weatherLongitude. */
     final boolean weatherLine;
     final String weatherLatitude;
@@ -318,7 +320,7 @@ final class Config {
                    Map<String, Set<String>> wallpaperMoods, boolean gamepadPassthrough, boolean consumeVolumeKeys, boolean volumePausesFilter, boolean homeIgnoreChannelKeys, boolean powerOnHome, boolean homeLongPressHome, boolean wifiStatusWarnings, List<String> topBarApps, boolean showGreeting, boolean headerWhite, boolean clockWallpaper, int clockWallpaperDim, boolean clockGlow, String glassStyle, boolean singleRow, boolean dockBandAll, boolean lunarDate, int lunarUtcOffset, boolean dateBelowClock, boolean vpnPill, String locale, boolean powerOnHomeAlways, boolean inputsConnectedOnly, boolean inputsCecStateOnly,
                    int openOnStartNetworkWait, boolean openOnStartOnWake, boolean iconOnlyVpn, String clockFormat, boolean backOpensClock, boolean glowSnap,
                    boolean settingsKeyClearTask, boolean continueWatching, boolean dockOrderRecent,
-                   boolean shelfPreviews, List<String> shelfHiddenApps, boolean weatherLine, String weatherLatitude,
+                   boolean shelfPreviews, List<String> shelfHiddenApps, List<String> shelfChannels, boolean weatherLine, String weatherLatitude,
                    String weatherLongitude, boolean weatherCompact, boolean peekRow, boolean scrollHint) {
         this.handleViewInputs = handleViewInputs;
         this.tileMenu = tileMenu;
@@ -416,6 +418,7 @@ final class Config {
         this.dockOrderRecent = dockOrderRecent;
         this.shelfPreviews = shelfPreviews;
         this.shelfHiddenApps = Collections.unmodifiableList(shelfHiddenApps);
+        this.shelfChannels = Collections.unmodifiableList(shelfChannels);
         this.weatherLine = weatherLine;
         this.weatherLatitude = weatherLatitude;
         this.weatherLongitude = weatherLongitude;
@@ -567,6 +570,7 @@ final class Config {
         boolean dockOrderRecent = RecentDock.RECENT.equals(res.getString(R.string.dock_order));
         boolean shelfPreviews = res.getBoolean(R.bool.shelf_previews);
         List<String> shelfHidden = new ArrayList<>(Arrays.asList(res.getStringArray(R.array.shelf_hidden_apps)));
+        List<String> shelfChannels = new ArrayList<>(Arrays.asList(res.getStringArray(R.array.shelf_channels)));
         boolean weatherLine = res.getBoolean(R.bool.weather_line);
         String weatherLat = res.getString(R.string.weather_latitude).trim();
         String weatherLon = res.getString(R.string.weather_longitude).trim();
@@ -694,6 +698,7 @@ final class Config {
             if (json.has("dock_order")) dockOrderRecent = RecentDock.RECENT.equals(string(json, "dock_order", RecentDock.FIXED));
             shelfPreviews = bool(json, "shelf_previews", shelfPreviews);
             shelfHidden = stringList(json, "shelf_hidden_apps", shelfHidden);
+            shelfChannels = stringList(json, "shelf_channels", shelfChannels);
             weatherLine = bool(json, "weather_line", weatherLine);
             weatherLat = string(json, "weather_latitude", weatherLat);
             weatherLon = string(json, "weather_longitude", weatherLon);
@@ -783,7 +788,7 @@ final class Config {
                 dateBelowClock, vpnPill, locale, powerOnHomeAlways, inputsConnectedOnly, inputsCecStateOnly,
                 Math.max(0, Math.min(600, openOnStartNetworkWait)), openOnStartOnWake, iconOnlyVpn, clockFormat, backOpensClock, glowSnap,
                 settingsKeyClearTask, continueWatching, dockOrderRecent,
-                shelfPreviews, shelfHidden, weatherLine, weatherLat, weatherLon, weatherCompact, peekRow, scrollHint);
+                shelfPreviews, shelfHidden, shelfChannels, weatherLine, weatherLat, weatherLon, weatherCompact, peekRow, scrollHint);
     }
 
     /**

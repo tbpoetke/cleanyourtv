@@ -76,4 +76,36 @@ public class ShelfPreviewsTest {
                 Arrays.asList(new long[]{3, 0}, new long[]{5, 0})));
         assertEquals(Collections.emptyList(), WatchNextShelf.pickChannels(Collections.<long[]>emptyList()));
     }
+
+    @Test
+    public void shelfChannelsPickByNameInTheOrderGiven() {
+        List<long[]> channels = Arrays.asList(new long[]{3, 0}, new long[]{5, 0}, new long[]{8, 0});
+        List<String> names = Arrays.asList("Recommended artists", "Recently played", "Made for you");
+        assertEquals(Arrays.asList(5L, 8L), WatchNextShelf.pickChannels(channels, names,
+                Arrays.asList("recently PLAYED", "Made for")));
+        // A part that matches two channels takes both, in id order, and a channel only once.
+        assertEquals(Arrays.asList(3L, 5L), WatchNextShelf.pickChannels(channels, names,
+                Arrays.asList("re", "Recently")));
+    }
+
+    @Test
+    public void shelfChannelsFallBackWhenNothingMatches() {
+        List<long[]> channels = Arrays.asList(new long[]{3, 0}, new long[]{5, 1});
+        List<String> names = Arrays.asList("Subscriptions", null);
+        assertEquals(Arrays.asList(5L), WatchNextShelf.pickChannels(channels, names, Arrays.asList("Trending")));
+        assertEquals(Arrays.asList(5L), WatchNextShelf.pickChannels(channels, names, null));
+        // The browsable mark does not override a named pick.
+        assertEquals(Arrays.asList(3L), WatchNextShelf.pickChannels(channels, names, Arrays.asList("subs")));
+    }
+
+    @Test
+    public void shelfChannelsEntriesAreParsedPerApp() {
+        Map<String, List<String>> rules = WatchNextShelf.parseChannelRules(Arrays.asList(
+                "com.spotify.tv.android=Recently played", " com.spotify.tv.android = Made for you ",
+                "org.smarttube.stable=Recommended", "no-equals", "=x", "pkg=", null));
+        assertEquals(Arrays.asList("com.spotify.tv.android", "org.smarttube.stable"),
+                new ArrayList<>(rules.keySet()));
+        assertEquals(Arrays.asList("Recently played", "Made for you"), rules.get("com.spotify.tv.android"));
+        assertEquals(Arrays.asList("Recommended"), rules.get("org.smarttube.stable"));
+    }
 }

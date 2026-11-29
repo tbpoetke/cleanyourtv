@@ -3,6 +3,15 @@
 All notable changes to this fork (branch `streamer`). Upstream's own changes are in its git history; this file
 lists only what the fork adds on top. Dates are YYYY-MM-DD.
 
+## [0.1.1] - 2026-11-29
+
+### Added
+- **`shelf_channels`**: `"package=part of a channel's name"` entries pick which preview channels an app's cards come
+  from, in the order given. Without it, an app with several channels showed its oldest one first, and that one filled
+  the cards: SmartTube's "Abos" instead of "Empfohlen". Each app's channel names go to the log once, tag
+  `TvHomeShelf`, so the names can be looked up with `adb logcat -s TvHomeShelf`. An app not listed, or whose names
+  match no channel, keeps all its channels, as before.
+
 ## [0.1.0] - 2026-11-28
 
 Based on upstream `main` at `be608705` ("Round BI"). Tested on a Google TV Streamer (`kirkwood`, Google TV 14,
